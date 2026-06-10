@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jane Street《Regional Artwork》完整解法</title>
+<style>
+  :root{
+    --bg:#0f1226; --bg2:#161a35; --card:#1c2147; --ink:#e9ecff; --muted:#9aa3d0;
+    --line:#2c3366; --accent:#ffcc4d; --accent2:#5be3c0; --hot:#ff6b8b; --blue:#6ea8ff;
+    --good:#56d98a;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,#0c0e22,#11142b 40%,#0c0e22);color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.75;font-size:16px}
+  .wrap{max-width:960px;margin:0 auto;padding:32px 20px 120px}
+  h1{font-size:34px;line-height:1.25;margin:0 0 6px}
+  h2{font-size:24px;margin:48px 0 14px;padding-top:10px;border-top:1px dashed var(--line)}
+  h3{font-size:18px;margin:26px 0 8px;color:var(--accent2)}
+  p{margin:10px 0}
+  a{color:var(--blue)}
+  .lead{color:var(--muted);font-size:17px}
+  .pill{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.5px;
+    padding:3px 10px;border-radius:999px;background:#2a2f5e;color:var(--accent);margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:16px 0;
+    box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .step-n{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;
+    background:var(--accent);color:#221c00;font-weight:800;margin-right:10px;font-size:15px;vertical-align:middle}
+  .hl{color:var(--accent);font-weight:700}
+  .hl2{color:var(--accent2);font-weight:700}
+  .hot{color:var(--hot);font-weight:700}
+  .mono{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+  .key{background:#262c57;border:1px solid var(--line);border-radius:8px;padding:1px 7px;font-family:ui-monospace,monospace;font-size:14px}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14.5px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#222850;color:var(--accent2);font-weight:700}
+  tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  td.c,th.c{text-align:center}
+  .ans{font-weight:800;color:var(--ink);font-family:ui-monospace,monospace;letter-spacing:.5px}
+
+  /* puzzle reproduction */
+  .clue-list{counter-reset:c;list-style:none;padding:0;margin:0}
+  .clue-list li{counter-increment:c;padding:6px 0 6px 40px;position:relative;border-bottom:1px solid rgba(255,255,255,.05)}
+  .clue-list li::before{content:counter(c);position:absolute;left:0;top:6px;width:26px;height:26px;border-radius:50%;
+    background:#2a2f5e;color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+  .clue-list li.hint::before{background:var(--accent);color:#221c00}
+  .clue-list li.last::before{background:var(--hot);color:#fff}
+  .redtag{color:var(--hot);font-style:italic}
+  .ital{font-style:italic}
+
+  .blanks{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;margin:18px 0 4px}
+  .bgroup{display:flex;gap:8px}
+  .blk{width:38px;text-align:center}
+  .blk .ln{height:34px;border-bottom:3px solid var(--ink);display:flex;align-items:flex-end;justify-content:center;
+    font-weight:800;font-size:22px;color:var(--accent)}
+  .blk .num{font-family:ui-monospace,monospace;color:var(--muted);font-size:14px;margin-top:4px}
+
+  /* letter boxes */
+  .word{display:inline-flex;gap:4px;flex-wrap:wrap;vertical-align:middle}
+  .lt{width:26px;height:30px;border:1px solid var(--line);border-radius:5px;display:inline-flex;
+    align-items:center;justify-content:center;font-family:ui-monospace,monospace;font-weight:700;font-size:15px;background:#20264e}
+  .lt.pick{background:var(--accent);color:#231c00;border-color:var(--accent);transform:translateY(-2px);
+    box-shadow:0 6px 14px rgba(255,204,77,.35)}
+  .lt.first{color:var(--blue)}
+  .extract-row{display:grid;grid-template-columns:46px 1fr;gap:14px;align-items:center;
+    padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .extract-row .lhs{font-family:ui-monospace,monospace;font-size:13px;color:var(--muted);text-align:right}
+  .extract-row .lhs b{color:var(--accent2);font-size:16px}
+  .move{font-family:ui-monospace,monospace;font-size:13px;color:var(--muted);margin-left:8px}
+  .move b{color:var(--ink)}
+
+  .final-assembly{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0}
+  .fa{width:64px;background:#20264e;border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}
+  .fa .n{font-family:ui-monospace,monospace;color:var(--accent);font-weight:800;font-size:18px}
+  .fa .src{font-family:ui-monospace,monospace;color:var(--muted);font-size:10.5px;line-height:1.3;margin:4px 0;height:28px}
+  .fa .out{font-weight:800;font-size:22px;color:var(--good)}
+  .gap{width:14px}
+
+  .reveal{font-size:42px;font-weight:900;text-align:center;letter-spacing:2px;margin:8px 0;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .note{background:#171b3a;border-left:4px solid var(--accent2);padding:10px 16px;border-radius:0 10px 10px 0;color:var(--muted);margin:14px 0}
+  .why{background:rgba(91,227,192,.07);border:1px solid rgba(91,227,192,.25);border-radius:12px;padding:14px 18px;margin:14px 0}
+  .why h4{margin:0 0 6px;color:var(--accent2);font-size:15px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:6px;background:#2a2f5e;color:var(--muted);margin-left:6px}
+  .tier{display:inline-block;font-weight:800;padding:2px 10px;border-radius:6px;font-size:12px;white-space:nowrap}
+  .tier.g{background:rgba(86,217,138,.15);color:var(--good);border:1px solid rgba(86,217,138,.4)}
+  .tier.y{background:rgba(255,204,77,.12);color:var(--accent);border:1px solid rgba(255,204,77,.4)}
+  .tier.r{background:rgba(255,107,139,.12);color:var(--hot);border:1px solid rgba(255,107,139,.4)}
+  .path{counter-reset:s;list-style:none;padding:0;margin:12px 0}
+  .path li{counter-increment:s;position:relative;padding:10px 0 10px 44px;border-bottom:1px dashed rgba(255,255,255,.08)}
+  .path li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:8px;
+    background:var(--accent2);color:#03251c;font-weight:800;display:flex;align-items:center;justify-content:center}
+  footer{margin-top:50px;color:var(--muted);font-size:13px;text-align:center;border-top:1px dashed var(--line);padding-top:18px}
+  .toc{font-size:14px;color:var(--muted)}
+  .toc a{display:inline-block;margin:2px 10px 2px 0}
+  @media(max-width:560px){.fa{width:44px}.blk{width:30px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <span class="pill">JANE STREET · 2026年6月 · 谜题解析</span>
+  <h1>《Regional Artwork》完整解法</h1>
+  <p class="lead">一道把<strong>冷知识填字</strong> + <strong>排序算法</strong> + <strong>首尾呼应的元设计</strong>糅在一起的谜题。<br>
+  最终答案：<span class="hl">AMERICAN GRAFFITI</span>。下面从零开始，一步步讲清楚<strong>怎么做</strong>，以及每一步背后<strong>为什么</strong>。</p>
+
+  <div class="toc card">
+    <strong>目录</strong><br>
+    <a href="#p0">0 · 谜面长什么样</a>
+    <a href="#p1">1 · 第一把钥匙（线索3）</a>
+    <a href="#p2">2 · 逐条破解14个答案</a>
+    <a href="#p2b">2½ · 哪些好入手 · 哪些靠反推</a>
+    <a href="#p3">3 · 第二把钥匙（长度）</a>
+    <a href="#p4">4 · 排序</a>
+    <a href="#p5">5 · 用"移动"取字母</a>
+    <a href="#p6">6 · 拼出最终谜面</a>
+    <a href="#p7">7 · 最终答案</a>
+    <a href="#p8">8 · 为什么这么设计</a>
+  </div>
+
+  <!-- 0 -->
+  <h2 id="p0"><span class="step-n">0</span>谜面长什么样</h2>
+  <p>谜题是一张图，上面有 <strong>14 条线索</strong>，然后一句指令，最后一行<strong>填空</strong>。</p>
+  <div class="card">
+    <ol class="clue-list">
+      <li>frequent Frazier foe</li>
+      <li>type of magazine you might start getting in your 20's</li>
+      <li class="hint">arguably, the story of our time (and a hint to answering all the <span class="ital">other</span> clues…) <span class="tag">元提示</span></li>
+      <li>stage name of a famous skeptic (with "The")</li>
+      <li>Oscar-winning role from the 80's</li>
+      <li>often-inset pair, for short</li>
+      <li>microwaveable snack brand that replaced a refrigerated product</li>
+      <li>where to find "take thou this vial" and "double, double toil and trouble"</li>
+      <li>you might break it in Kabul</li>
+      <li class="last">eponym of multiple continents <span class="redtag">(and the answer that should come last after sorting)</span> <span class="tag">排最后</span></li>
+      <li>onetime Outkast output</li>
+      <li>notable 2026 launch</li>
+      <li>the present, in the past</li>
+      <li>our nearest neighbors, in some sense (though we haven't visited yet…)</li>
+    </ol>
+    <p style="margin-top:18px"><strong>指令：</strong>"The answers to these clues need sorting! Move them into their proper locations, then use those moves to populate the final clue, below."<br>
+    （这些答案需要<strong>排序</strong>！把它们移动到正确的位置，然后<strong>用这些"移动"</strong>来填出下方的最终谜面。）</p>
+
+    <div class="blanks">
+      <div class="bgroup">
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">7</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">8</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">10</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">15</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">12</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">9</div></div>
+      </div>
+      <div class="bgroup">
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">13</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">6</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">11</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">3</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">14</div></div>
+      </div>
+      <div class="bgroup">
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">4</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">2</div></div>
+        <div class="blk"><div class="ln">&nbsp;</div><div class="num">5</div></div>
+      </div>
+    </div>
+    <p class="note">关键观察：最终填空是 <strong>3 个单词（6 / 5 / 3 个字母）</strong>，每个空格下面有一个数字；这 14 个数字恰好是 <span class="mono">2,3,4,…,15</span> 的一个排列（<strong>缺了 1，也没有 16</strong>）。先把这个"缺 1"记在心里——它后面会自己解释清楚。</p>
+  </div>
+
+  <!-- 1 -->
+  <h2 id="p1"><span class="step-n">1</span>第一把钥匙：线索 3 是"作弊码"</h2>
+  <p>线索 3 自己说了：它是"<strong>解答其它所有线索的提示</strong>"。所以必须先攻它。</p>
+  <p>"arguably, the story of our time"（可以说是我们这个时代的故事）——2026 年，这个答案几乎只能是 <span class="reveal" style="font-size:30px;display:inline">AI</span>（人工智能）。</p>
+  <div class="why">
+    <h4>为什么 AI 是"提示"？看它的拼写：<span class="mono">A … I</span></h4>
+    <p>AI 这个词 = 字母 <span class="hl">A</span> 开头、字母 <span class="hl">I</span> 结尾。这就是暗号：<strong>其它每一条答案，都必须 A 开头、I 结尾</strong>。</p>
+    <p>这把钥匙的威力在于它能<strong>消歧义</strong>——很多线索本来有好几个候选答案，但"必须 A…I"一下子就锁死了唯一解：</p>
+    <ul>
+      <li>线索1 不是 "Muhammad Ali / Foreman"，而是 <span class="ans">ALI</span>（A…I ✓）</li>
+      <li>线索5 不是 "Gandhi / Rain Man"，而是 <span class="ans">ANTONIO&nbsp;SALIERI</span>（A…I ✓）</li>
+      <li>线索9 不是 "fast / bread"，而是 <span class="ans">AFGHANI</span>（A…I ✓）</li>
+      <li>线索10 不是 "America"，而是 <span class="ans">AMERIGO&nbsp;VESPUCCI</span>（A…I ✓）</li>
+      <li>线索14 不是 "Magellanic Clouds"，而是 <span class="ans">ALPHA&nbsp;CENTAURI</span>（A…I ✓）</li>
+    </ul>
+  </div>
+
+  <!-- 2 -->
+  <h2 id="p2"><span class="step-n">2</span>逐条破解 14 个答案</h2>
+  <p>带着"A 开头、I 结尾"这把尺子，逐条解。注意：<strong>很多答案要用"完整称呼"</strong>（例如 ANTONIO SALIERI 而不是 SALIERI）——原因第 3 步揭晓。</p>
+  <div class="card" style="overflow-x:auto">
+  <table>
+    <tr><th class="c">#</th><th>线索</th><th>答案</th><th>为什么</th></tr>
+    <tr><td class="c">1</td><td>frequent Frazier foe</td><td class="ans">ALI</td><td>拳王 Joe Frazier 一生中交手最频繁（三次）的宿敌 = 穆罕默德·阿里。</td></tr>
+    <tr><td class="c">2</td><td>20多岁开始收到的杂志类型</td><td class="ans">ALUMNI</td><td>刚大学毕业（20 出头）就开始收到的=<strong>校友杂志</strong>。对照：50 岁开始收到 AARP 杂志。</td></tr>
+    <tr><td class="c">3</td><td>我们时代的故事（提示）</td><td class="ans">AI</td><td>人工智能；同时是"A…I"的暗号。</td></tr>
+    <tr><td class="c">4</td><td>著名怀疑论者的艺名（带 The）</td><td class="ans">AMAZING&nbsp;RANDI</td><td>James Randi，魔术师转打假斗士，艺名 <strong>The Amazing Randi</strong>。</td></tr>
+    <tr><td class="c">5</td><td>80年代奥斯卡获奖角色</td><td class="ans">ANTONIO&nbsp;SALIERI</td><td>《莫扎特传》(1984) 里 F. Murray Abraham 凭<strong>萨列里</strong>一角拿影帝。</td></tr>
+    <tr><td class="c">6</td><td>常被做成插图的一对（缩写）</td><td class="ans">AK&nbsp;HI</td><td>美国地图上常单独画成小框的<strong>阿拉斯加(AK)+夏威夷(HI)</strong>。呼应标题 Regional。</td></tr>
+    <tr><td class="c">7</td><td>取代了某冷藏产品的微波零食品牌</td><td class="ans">ACT&nbsp;II</td><td><strong>Act II 微波爆米花</strong>，取代了含真黄油、需冷藏的 Act I。</td></tr>
+    <tr><td class="c">8</td><td>两句莎翁台词的出处</td><td class="ans">ACT&nbsp;IV&nbsp;SCENE&nbsp;I</td><td>"take thou this vial"《罗朱》4.1；"double double toil and trouble"《麦克白》4.1——都在<strong>第四幕第一场</strong>。</td></tr>
+    <tr><td class="c">9</td><td>在喀布尔你可能"破开"它</td><td class="ans">AFGHANI</td><td>阿富汗的货币<strong>阿富汗尼</strong>（破开大钞找零）。</td></tr>
+    <tr><td class="c">10</td><td>多个大洲的命名来源 <span class="redtag">(排最后)</span></td><td class="ans">AMERIGO&nbsp;VESPUCCI</td><td>南北美洲都得名于探险家<strong>亚美利哥·韦斯普奇</strong>。</td></tr>
+    <tr><td class="c">11</td><td>Outkast 的一张作品</td><td class="ans">AQUEMINI</td><td>Outkast 1998 年专辑《<strong>Aquemini</strong>》。</td></tr>
+    <tr><td class="c">12</td><td>2026年的重大"发射"</td><td class="ans">ARTEMIS&nbsp;II</td><td>NASA <strong>阿尔忒弥斯 2 号</strong>载人绕月，2026 年发射（呼应 CENTAURI/VESPUCCI 的探索主题）。</td></tr>
+    <tr><td class="c">13</td><td>"现在"，用过去的方式</td><td class="ans">ANNO&nbsp;DOMINI</td><td><strong>公元（A.D.）</strong>=我们所处的纪元（现在），却用一门"过去的"死语言拉丁文表达。</td></tr>
+    <tr><td class="c">14</td><td>我们最近的邻居（还没去过）</td><td class="ans">ALPHA&nbsp;CENTAURI</td><td><strong>半人马座阿尔法星</strong>，离我们最近的恒星系，人类尚未抵达。</td></tr>
+  </table>
+  </div>
+
+  <!-- 2.5 -->
+  <h2 id="p2b"><span class="step-n">2½</span>诚实复盘：哪些线索好入手，哪些是事后反推的</h2>
+  <p>上面那张答案表其实是"上帝视角"。真实解题时，14 条线索的<strong>确定性完全不在一个量级</strong>——有的冷启动（什么规律都不知道时）就能拍死，有的必须等规律出来才能 narrow down，还有两条几乎是<strong>纯反推</strong>出来的。下面按三档如实标注：</p>
+
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <tr><th class="c">档位</th><th class="c">#</th><th>答案</th><th>冷启动时的竞争候选</th><th>最终靠什么锁死</th></tr>
+      <tr><td class="c" rowspan="6"><span class="tier g">T1 冷启动即定</span><br><br><span style="font-size:12px;color:var(--muted)">身份唯一或近乎唯一，<br>最佳入手点</span></td>
+          <td class="c">1</td><td class="ans">ALI</td><td>几乎没有——Foreman 只打过 2 场，"frequent"（三番战）直指阿里</td><td>冷知识本身</td></tr>
+      <tr><td class="c">10</td><td class="ans">AMERIGO VESPUCCI</td><td>身份零竞争：史上唯一一个名字命名了多个大洲的人；但写法有 America / Amerigo / Vespucci 之争</td><td>身份冷启动即定；<strong>全称</strong>靠长度15+红字"排最后"</td></tr>
+      <tr><td class="c">4</td><td class="ans">(THE) AMAZING RANDI</td><td>身份近乎唯一："著名怀疑论者的艺名"基本只有 James Randi</td><td>身份即定；<strong>去掉 The</strong> 是 A 开头+长度12 锁的</td></tr>
+      <tr><td class="c">7</td><td class="ans">ACT II</td><td>"取代了冷藏产品的微波零食品牌"——描述特异性极强，一查史实唯一（Act I 冷藏→Act II 常温）</td><td>冷知识（可检索验证）</td></tr>
+      <tr><td class="c">6</td><td class="ans">AK HI</td><td>"often-inset pair" 是美式填字老梗 = 地图插图的阿拉斯加+夏威夷；"for short"=缩写</td><td>冷知识（填字经验）</td></tr>
+      <tr><td class="c">8</td><td class="ans">ACT IV SCENE I</td><td>两句台词的出处是客观事实（都在 4.1），查就有；但写法 Act IV？Scene I？全写？</td><td>出处即定；<strong>写法</strong>靠 A…I+长度11</td></tr>
+
+      <tr><td class="c" rowspan="6"><span class="tier y">T2 有竞争·靠主题筛</span><br><br><span style="font-size:12px;color:var(--muted)">冷启动有 2~4 个候选，<br>A…I 规律出来才唯一</span></td>
+          <td class="c">14</td><td class="ans">ALPHA CENTAURI</td><td>Proxima Centauri / 麦哲伦云 / 仙女座系</td><td><span class="hl">A…I</span> 排除 P 开头的 Proxima 和麦哲伦云；长度13</td></tr>
+      <tr><td class="c">2</td><td class="ans">ALUMNI</td><td>bridal（婚庆）/ parenting（育儿）/ alumni</td><td><span class="hl">A…I</span>（只有校友杂志符合）</td></tr>
+      <tr><td class="c">9</td><td class="ans">AFGHANI</td><td>fast（开斋）/ naan / bread / afghani</td><td><span class="hl">A…I</span>（货币说唯一满足）</td></tr>
+      <tr><td class="c">11</td><td class="ans">AQUEMINI</td><td>Hey Ya / Ms. Jackson / Stankonia / ATLiens / Aquemini</td><td><span class="hl">A…I</span>（唯一 A 开头 I 结尾的 Outkast 作品）</td></tr>
+      <tr><td class="c">12</td><td class="ans">ARTEMIS II</td><td>GTA VI（注意它也以 I 结尾！）/ PS6 / 其它 2026 发射</td><td><span class="hl">A 开头</span>排除 G 开头的 GTA VI；长度9</td></tr>
+      <tr><td class="c">3</td><td class="ans">AI</td><td>bubble / climate / internet / AI——"我们时代的故事"本身见仁见智</td><td><strong>反向确认</strong>：T1 答案 ALI·ACT II·AK HI 的 A…I 模式回头证明了它</td></tr>
+
+      <tr><td class="c" rowspan="2"><span class="tier r">T3 靠规律反推</span><br><br><span style="font-size:12px;color:var(--muted)">先有规律，再 narrow down；<br>冷启动几乎无法确定</span></td>
+          <td class="c">5</td><td class="ans">ANTONIO SALIERI</td><td>整个 80 年代奥斯卡角色池：Gandhi、Raymond（雨人）、Gekko、Sophie……十几个候选</td><td><span class="hl">A 开头</span>筛到 <strong>Antonio</strong> Salieri；写全名是<strong>长度14 缺口</strong>的要求</td></tr>
+      <tr><td class="c">13</td><td class="ans">ANNO DOMINI</td><td>完全开放的字谜：was / magi / gave / yore / oggi……怎么都能圆</td><td>几乎<strong>纯反推</strong>：A…I + 全场唯一缺的<strong>长度10</strong> → 公元（最后一块拼图）</td></tr>
+    </table>
+  </div>
+
+  <div class="why">
+    <h4>由此得出的"正确入手路径"（也是这类 meta 谜题的通用打法）</h4>
+    <ol class="path">
+      <li><strong>先扫 T1 拿锚点。</strong>ALI、ACT II、AK HI、Act IV Scene 1、(Amazing) Randi、(Amerigo) Vespucci 六个身份先到手——不求写法精确，先求身份正确。</li>
+      <li><strong>盯着锚点找规律。</strong>ALI / ACT II / AK HI（再加一查就出的 AFGHANI）——全是 <span class="hl">A 开头、I 结尾</span>。回头看线索 3"我们时代的故事 + 给其它线索的提示" → <span class="hl">AI</span>。模式与答案互相印证，规律成立。</li>
+      <li><strong>用 A…I 收割 T2。</strong>ALUMNI、AQUEMINI、ARTEMIS II、ALPHA CENTAURI、AFGHANI 逐个唯一化（每条都恰好只剩一个候选满足 A…I）。</li>
+      <li><strong>数字母、补缺口、反推 T3。</strong>发现已有答案长度互不相同、都落在 2–15 → 底部数字=长度！用缺口反推：缺 10 → <span class="ans">ANNO DOMINI</span>；缺 14 → Salieri 写全名 <span class="ans">ANTONIO SALIERI</span>；缺 11/12/13/15 → 锁死 Act IV Scene I / Amazing Randi / Alpha Centauri / Amerigo Vespucci 的精确写法。</li>
+    </ol>
+    <p style="color:var(--muted)">所以坦白说：<strong>T3 的两条 + 所有"全称写法"都是先有规律再 narrow down 的</strong>——不是正向解出，而是约束反推。这正是 meta puzzle 的标准解法循环：<span class="hl2">锚点 → 模式 → 反推 → 自洽校验</span>。最后一步的校验（拼出 GEORGE LUCAS HIT → AMERICAN GRAFFITI 四重契合）才是反推合法性的来源：反推错了只会拼出乱码。</p>
+  </div>
+
+  <!-- 3 -->
+  <h2 id="p3"><span class="step-n">3</span>第二把钥匙：14 个长度刚好是 2…15</h2>
+  <p>现在数一数每个答案的<strong>字母数</strong>（去掉空格）：</p>
+  <div class="card" style="overflow-x:auto">
+  <table id="lenTable"></table>
+  <p class="note" style="margin-top:10px">14 个长度<strong>恰好是 2,3,4,…,15，一个不重不漏</strong>！这就是为什么填空下方的数字是 <span class="mono">2…15</span>（缺 1 是因为最短答案 AI 也有 2 个字母；没有 16 是因为最长 AMERIGO VESPUCCI 是 15 个字母）。<br>
+  <span class="hl2">→ 那些数字其实就是"长度标签"，每个数字唯一对应一个答案。</span></p>
+  </div>
+  <div class="why">
+    <h4>为什么有些答案要写"全称"？这是出题人精心安排的</h4>
+    <p>要让 14 个长度刚好填满 2–15，每个长度只能有一个答案。所以出题人故意挑了特定写法来"占位"，避免撞长度：</p>
+    <ul>
+      <li>线索5 写全名 <span class="ans">ANTONIO SALIERI(14)</span>，而不是 SALIERI(7)——否则会和 AFGHANI(7) 撞。</li>
+      <li>线索8 写全 <span class="ans">ACT IV SCENE I(11)</span>，把"第四幕第一场"都包进来。</li>
+      <li>线索4 用 <span class="ans">AMAZING RANDI(12)</span>、线索14 用 <span class="ans">ALPHA CENTAURI(13)</span>、线索13 用 <span class="ans">ANNO DOMINI(10)</span>。</li>
+    </ul>
+    <p>每个写法都<strong>同时满足三个约束</strong>：① 是该线索的正确答案 ② A 开头 I 结尾 ③ 占用一个独一无二的长度。这正是为什么这道题"只有一个解"。</p>
+  </div>
+
+  <!-- 4 -->
+  <h2 id="p4"><span class="step-n">4</span>排序：把答案"移动到正确位置"</h2>
+  <p>指令说 "Move them into their proper locations"。既然每个答案有唯一长度，最自然的排序就是<strong>按长度从短到长</strong>。排完后第 1 位是长度 2，第 2 位是长度 3 …… 第 14 位是长度 15。</p>
+  <div class="why">
+    <h4>验证红字提示</h4>
+    <p>线索 10 的红字说"<span class="hot">排序后应排在最后</span>"。<span class="ans">AMERIGO VESPUCCI</span> 长度 15 = 最长 = 排在<strong>第 14 位（最后）</strong> ✓。红字提示完美吻合，说明"按长度排序"是对的。</p>
+  </div>
+  <p>排序后的完整顺序（位置 1→14）：</p>
+  <div class="card" style="overflow-x:auto"><table id="sortTable"></table></div>
+
+  <!-- 5 -->
+  <h2 id="p5"><span class="step-n">5</span>"use those moves"：用移动量取出一个字母</h2>
+  <p>每个答案从"<strong>原线索号</strong>"被移动到了"<strong>排序后的新位置</strong>"。这一步的"移动量"就是：</p>
+  <p style="text-align:center;font-size:18px" class="mono">移动量 = 排序后位置 − 原线索编号</p>
+  <p>然后从该答案里取出<strong>第 |移动量| 个字母</strong>（取绝对值）。每个长度的答案因此贡献出一个字母。下面每一行：<span class="key">原#→新位</span> + 单词（高亮的就是被取出的字母）：</p>
+  <div class="card"><div id="extract"></div></div>
+  <p class="note">注意：因为所有答案都<strong>以 I 结尾</strong>，所以"取尾字母"必然全是 I（没用）；首字母又全是 A（也没用）。出题人正是用"移动量"这个机制，逼你取出<strong>中间那个有意义的字母</strong>——这就是 "use those <em>moves</em>" 的真正含义。</p>
+
+  <!-- 6 -->
+  <h2 id="p6"><span class="step-n">6</span>把字母填进最终谜面</h2>
+  <p>填空下方的数字 = 长度标签。按从左到右的数字顺序 <span class="mono">7 8 10 15 12 9 · 13 6 11 3 14 · 4 2 5</span>，每个数字找到对应长度的答案，把它"取出的字母"填进去：</p>
+  <div class="card"><div class="final-assembly" id="assembly"></div>
+    <div class="reveal" id="finalPhrase">GEORGE&nbsp;&nbsp;LUCAS&nbsp;&nbsp;HIT</div>
+    <p style="text-align:center;color:var(--muted)">最终谜面拼出来是一句线索：<strong>"GEORGE LUCAS HIT"（乔治·卢卡斯的一部卖座片）</strong></p>
+  </div>
+
+  <!-- 7 -->
+  <h2 id="p7"><span class="step-n">7</span>最终答案</h2>
+  <p>"乔治·卢卡斯的卖座片"，而且按同样的规律应当 <strong>A 开头、I 结尾</strong>，长度顺理成章是 <strong>16</strong>（把 2…15 的长度链续到 16）：</p>
+  <div class="card" style="text-align:center">
+    <div class="reveal">AMERICAN&nbsp;GRAFFITI</div>
+    <p>乔治·卢卡斯 1973 年的成名卖座片《<strong>美国风情画</strong>》。<br>
+    <span class="mono">A</span>MERICAN GRAFFIT<span class="mono">I</span> — A 开头、I 结尾 ✓ · 16 个字母 ✓</p>
+    <div class="why" style="text-align:left">
+      <h4>标题的双关：Regional Artwork</h4>
+      <p><span class="hl">AMERICAN</span> = "地域/区域的"（Regional）&nbsp;·&nbsp; <span class="hl">GRAFFITI</span> = "涂鸦/艺术品"（Artwork）。<br>
+      谜题标题本身就在悄悄告诉你答案——首尾完美呼应，整道题是一个闭环。</p>
+    </div>
+  </div>
+
+  <!-- 8 -->
+  <h2 id="p8"><span class="step-n">8</span>为什么这道题设计得如此精妙</h2>
+  <div class="card">
+    <h3>三层"自洽"环环相扣</h3>
+    <ul>
+      <li><b>第一层（选词）：</b>"AI" 提示 → 所有答案 A…I，把每条线索的歧义全部锁死。</li>
+      <li><b>第二层（结构）：</b>14 个答案长度恰好 2…15 各一个 → 解释了填空下方数字的范围与"缺 1"。</li>
+      <li><b>第三层（算法）：</b>按长度排序 → 红字"排最后"被满足；移动量 → 决定取哪个字母。</li>
+    </ul>
+    <h3>每个机制都"非它不可"</h3>
+    <p>首字母全 A、尾字母全 I，所以<strong>不能</strong>用首/尾字母；长度全不同，所以长度能当唯一 ID；移动量恰好落在每个单词的合法范围内（不会越界、也没有 0）。任何一处设计被换掉，题就崩了——这说明解法唯一。</p>
+    <div class="note">一句话总结流程：<br>
+    <strong>① 解出 14 个 A…I 答案 → ② 按字母数（2–15）排序 → ③ 取每个答案的"第|移动量|个字母" → ④ 按数字顺序填空得 GEORGE LUCAS HIT → ⑤ 答案 AMERICAN GRAFFITI。</strong></div>
+  </div>
+
+  <footer>
+    解法已用脚本机械验证 + 独立 reviewer 逐条联网核实（CONFIRMED）。<br>
+    Jane Street Puzzles · "Regional Artwork" · 2026年6月
+  </footer>
+
+</div>
+
+<script>
+// ---- data ----
+const A = {
+  1:{w:"ALI",full:"ALI",clue:"frequent Frazier foe"},
+  2:{w:"ALUMNI",full:"ALUMNI",clue:"magazine in your 20's"},
+  3:{w:"AI",full:"AI",clue:"story of our time"},
+  4:{w:"AMAZINGRANDI",full:"AMAZING RANDI",clue:"The Amazing Randi"},
+  5:{w:"ANTONIOSALIERI",full:"ANTONIO SALIERI",clue:"Amadeus, 1984"},
+  6:{w:"AKHI",full:"AK HI",clue:"Alaska & Hawaii"},
+  7:{w:"ACTII",full:"ACT II",clue:"Act II popcorn"},
+  8:{w:"ACTIVSCENEI",full:"ACT IV SCENE I",clue:"both quotes"},
+  9:{w:"AFGHANI",full:"AFGHANI",clue:"Kabul currency"},
+  10:{w:"AMERIGOVESPUCCI",full:"AMERIGO VESPUCCI",clue:"eponym of Americas"},
+  11:{w:"AQUEMINI",full:"AQUEMINI",clue:"Outkast album"},
+  12:{w:"ARTEMISII",full:"ARTEMIS II",clue:"2026 launch"},
+  13:{w:"ANNODOMINI",full:"ANNO DOMINI",clue:"the present, in the past"},
+  14:{w:"ALPHACENTAURI",full:"ALPHA CENTAURI",clue:"nearest stars"}
+};
+const NUMBERS=[7,8,10,15,12,9,13,6,11,3,14,4,2,5];
+
+// derive
+const clues=Object.keys(A).map(Number);
+const order=[...clues].sort((a,b)=>A[a].w.length-A[b].w.length); // sorted by length
+const pos={}; order.forEach((c,i)=>pos[c]=i+1);                  // clue -> sorted position
+const byLen={};                                                  // length -> {clue,letter,...}
+clues.forEach(c=>{
+  const w=A[c].w, mv=pos[c]-c, idx=Math.abs(mv);
+  const letter=w[idx-1];
+  byLen[w.length]={clue:c,full:A[c].full,w,mv,idx,letter,pos:pos[c]};
+  A[c].mv=mv;A[c].idx=idx;A[c].letter=letter;A[c].len=w.length;
+});
+
+// ---- length table (sorted by clue) ----
+let h="<tr><th class='c'>#</th><th>答案</th><th class='c'>字母数</th></tr>";
+clues.forEach(c=>{h+=`<tr><td class='c'>${c}</td><td class='ans'>${A[c].full}</td><td class='c hl2'>${A[c].len}</td></tr>`;});
+document.getElementById('lenTable').innerHTML=h;
+
+// ---- sort table ----
+h="<tr><th class='c'>排序后位置</th><th class='c'>长度</th><th>答案</th><th class='c'>原线索#</th></tr>";
+order.forEach((c,i)=>{const last=i===order.length-1?" style='background:rgba(255,107,139,.12)'":"";
+  h+=`<tr${last}><td class='c'><b>${i+1}</b></td><td class='c hl2'>${A[c].len}</td><td class='ans'>${A[c].full}${i===order.length-1?" &nbsp;<span class='hot'>← 最后</span>":""}</td><td class='c'>${c}</td></tr>`;});
+document.getElementById('sortTable').innerHTML=h;
+
+// ---- extraction visualization (in sorted order) ----
+function letterBoxes(w,idx){
+  let s="<span class='word'>";
+  for(let i=0;i<w.length;i++){
+    let cls="lt";if(i===idx-1)cls+=" pick";else if(i===0)cls+=" first";
+    s+=`<span class='${cls}'>${w[i]}</span>`;
+  }
+  return s+"</span>";
+}
+h="";
+order.forEach(c=>{
+  const o=A[c];
+  const sign=o.mv>=0?"+":"−";
+  h+=`<div class='extract-row'>
+    <div class='lhs'>#${c}→<b>${pos[c]}</b></div>
+    <div>${letterBoxes(o.w,o.idx)}
+      <span class='move'>移动 <b>${sign}${Math.abs(o.mv)}</b> → 取第 <b>${o.idx}</b> 个字母 = <b style='color:var(--accent)'>${o.letter}</b>
+      <span style='color:#666'>（${o.full}）</span></span>
+    </div>
+  </div>`;
+});
+document.getElementById('extract').innerHTML=h;
+
+// ---- final assembly ----
+h="";
+NUMBERS.forEach((n,i)=>{
+  const o=byLen[n];
+  h+=`<div class='fa'><div class='n'>${n}</div><div class='src'>${o.full}</div><div class='out'>${o.letter}</div></div>`;
+  if(i===5||i===10)h+="<div class='gap'></div>";
+});
+document.getElementById('assembly').innerHTML=h;
+
+// sanity: build phrase
+const phrase=NUMBERS.map(n=>byLen[n].letter).join("");
+const shown=phrase.slice(0,6)+"  "+phrase.slice(6,11)+"  "+phrase.slice(11);
+document.getElementById('finalPhrase').innerHTML=shown.replace(/ /g,"&nbsp;");
+</script>
+</body>
+</html>
